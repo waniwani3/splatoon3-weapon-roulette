@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>🦑 スプラ3 ブキルーレット</title>
     <link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+P+One&family=M+PLUS+Rounded+1c:wght@400;700&display=swap" rel="stylesheet">
+    <script src="app.js"></script>
     <style>
         :root {
             --dark-bg: #1a1a2e;
@@ -97,57 +98,97 @@
             justify-content: center;
             gap: 20px;
             margin-top: 40px;
-            min-height: 200px; /* To prevent layout shift */
+            min-height: 300px; /* Adjusted to prevent layout shift with taller cards */
         }
 
         .player-card {
             background: var(--card-bg);
             border: 1px solid var(--card-border);
-            border-radius: 10px;
-            width: 180px;
-            height: 180px;
+            border-radius: 12px;
+            width: 200px;
+            height: 280px; /* Taller to fit the image and badge */
             display: flex;
             flex-direction: column;
-            justify-content: center;
+            justify-content: space-between;
             align-items: center;
             text-align: center;
-            font-size: 1.2em;
-            box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            box-sizing: border-box;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
             backdrop-filter: blur(5px);
             -webkit-backdrop-filter: blur(5px);
             position: relative;
             overflow: hidden;
-            transition: border-color 0.5s, box-shadow 0.5s;
+            transition: border-color 0.5s, box-shadow 0.5s, transform 0.2s;
         }
 
-        .player-card.rolling .weapon-display {
-            animation: scrollWeapons 0.05s infinite linear;
-        }
-
-        @keyframes scrollWeapons {
-            0% { transform: translateY(0); }
-            100% { transform: translateY(-100%); } /* Scrolls through a list of weapons, assuming each weapon name has a consistent height */
+        .player-card:hover {
+            transform: translateY(-2px);
         }
 
         .player-name {
-            font-size: 1.1em;
+            font-size: 1.2em;
             color: var(--neon-yellow);
-            margin-bottom: 10px;
+            font-weight: bold;
+            margin-bottom: 5px;
+            text-shadow: 0 0 5px rgba(255, 235, 59, 0.3);
         }
 
-        .weapon-display {
-            font-size: 1.8em;
+        .weapon-image-container {
+            width: 120px;
+            height: 120px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 10px;
+            margin: 10px 0;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .weapon-image {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            display: none;
+        }
+
+        .weapon-placeholder {
+            font-size: 3em;
+            color: #555;
             font-weight: bold;
-            color: var(--neon-green);
+        }
+
+        .weapon-info {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .weapon-name {
+            font-size: 1.1em;
+            font-weight: bold;
+            color: #ffffff;
+            min-height: 2.4em; /* Fits up to 2 lines */
             display: flex;
             align-items: center;
             justify-content: center;
-            height: 1.5em; /* Fixed height for animation */
+            word-break: break-all;
+            margin: 0;
         }
-        
-        .weapon-icon {
-            margin-right: 5px;
+
+        .weapon-type-badge {
             font-size: 0.8em;
+            padding: 4px 10px;
+            border-radius: 12px;
+            color: #111;
+            font-weight: bold;
+            display: none;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
         }
 
         .spin-button {
@@ -399,82 +440,35 @@
     </div>
 
     <script>
-        let WEAPON_DATA = []; // Will be loaded from JSON
-        let WEAPON_TYPES = []; // Will be populated dynamically
+        // Load weapon data from app.js
+        const WEAPON_DATA = toWeaponDataArray();
+        const WEAPON_TYPES = [...new Set(WEAPON_DATA.map(weapon => weapon.type))];
 
-        // 絵文字アイコンのマッピング
-        const WEAPON_TYPE_ICONS = {
-            'シューター': '🔫',
-            'ブラスター': '💥',
-            'ローラー': '🖌️',
-            'フデ': '🎨',
-            'チャージャー': '🏹',
-            'スロッシャー': '💧',
-            'スピナー': '🌀',
-            'マニューバー': '👯',
-            'シェルター': '☔',
-            'ストリンガー': '🎸',
-            'ワイパー': '⚔️',
-            'その他': '❓'
+        const WEAPON_CATEGORY_COLORS = {
+            'シューター': '#4ECDC4',
+            'ローラー': '#FF6B6B',
+            'チャージャー': '#45B7D1',
+            'スロッシャー': '#96CEB4',
+            'スピナー': '#FECA57',
+            'ブラスター': '#FF9FF3',
+            'フデ': '#54A0FF',
+            'マニューバー': '#5F27CD',
+            'シェルター': '#00D2D3',
+            'ストリンガー': '#FF6348',
+            'ワイパー': '#A29BFE'
         };
+
+        function getCategoryColor(category) {
+            return WEAPON_CATEGORY_COLORS[category] || '#ffffff';
+        }
 
         let players = [];
         let longRangeWeapons = JSON.parse(localStorage.getItem('longRangeWeapons')) || {};
-        let defaultLongRangeWeapons = {}; // To be populated based on the plan
-
-        async function loadWeaponData() {
-            try {
-                const response = await fetch('weapons_data.json');
-                const data = await response.json();
-                WEAPON_DATA = data;
-
-                // Dynamically populate WEAPON_TYPES
-                WEAPON_TYPES = [...new Set(WEAPON_DATA.map(weapon => weapon.type))];
-
-                initializeDefaultLongRangeWeapons();
-                updatePlayerCards();
-                // Update the modal content after loading weapons
-                renderLongRangeWeaponList(weaponFilterButtons.querySelector('.active')?.dataset.type || 'All');
-
-            } catch (error) {
-                console.error('Failed to load weapon data:', error);
-            }
-        }
+        let defaultLongRangeWeapons = {};
 
         function initializeDefaultLongRangeWeapons() {
             WEAPON_DATA.forEach(weapon => {
-                defaultLongRangeWeapons[weapon.id] = false; // Default to not long range
-
-                // Apply default long range rules based on the plan
-                // チャージャー全般（スクイックリンα / スクイックリンβ は除く）
-                if (weapon.type === 'チャージャー' && !['squiclean_alpha', 'squiclean_beta'].includes(weapon.id)) {
-                    defaultLongRangeWeapons[weapon.id] = true;
-                }
-                // スピナー（大型）：ヘビースピナー系, ハイドラント系, クーゲルシュライバー系
-                // （スプラスピナー, ノーチラス, エディットスピナー はデフォルト除外）
-                if (weapon.type === 'スピナー' && (weapon.name.includes('ヘビースピナー') || weapon.name.includes('ハイドラント') || weapon.name.includes('クーゲルシュライバー'))) {
-                    defaultLongRangeWeapons[weapon.id] = true;
-                }
-                // シューター（長射程寄り）：ジェットスイーパー系, プライムシューター系, .96ガロン系
-                if (weapon.type === 'シューター' && (weapon.name.includes('ジェットスイーパー') || weapon.name.includes('プライムシューター') || weapon.name.includes('.96ガロン'))) {
-                    defaultLongRangeWeapons[weapon.id] = true;
-                }
-                // ブラスター（長射程）：ロングブラスター系, Rブラスターエリート系
-                if (weapon.type === 'ブラスター' && (weapon.name.includes('ロングブラスター') || weapon.name.includes('Rブラスターエリート'))) {
-                    defaultLongRangeWeapons[weapon.id] = true;
-                }
-                // ストリンガー：トライストリンガー系 (R-PEN/5H はデフォルト除外)
-                if (weapon.type === 'ストリンガー' && weapon.name.includes('トライストリンガー')) { // R-PEN/5H は名前で判定しない
-                    defaultLongRangeWeapons[weapon.id] = true;
-                }
-                // クマサン印のブキ (長射程ブキであれば長射程とみなす)
-                if (weapon.id.startsWith('grizzco_') && (weapon.type === 'チャージャー' || weapon.type === 'スピナー' || weapon.type === 'ストリンガー')) {
-                    defaultLongRangeWeapons[weapon.id] = true;
-                }
-                // R-PEN/5H は明示的にデフォルト除外 (stringer_alt のIDと名前で判定)
-                if (weapon.id === 'r_pen_5h_alt' || weapon.name === 'R-PEN/5H') { // IDまたは名前でR-PEN/5Hを特定
-                    defaultLongRangeWeapons[weapon.id] = false;
-                }
+                defaultLongRangeWeapons[weapon.id] = weapon.isLongRange;
             });
 
             // If longRangeWeapons in localStorage is empty, initialize it with defaults
@@ -482,7 +476,7 @@
                 longRangeWeapons = { ...defaultLongRangeWeapons };
                 localStorage.setItem('longRangeWeapons', JSON.stringify(longRangeWeapons));
             }
-             // Ensure all weapons in WEAPON_DATA have an entry in longRangeWeapons
+            // Ensure all weapons in WEAPON_DATA have an entry in longRangeWeapons
             WEAPON_DATA.forEach(weapon => {
                 if (longRangeWeapons[weapon.id] === undefined) {
                     longRangeWeapons[weapon.id] = defaultLongRangeWeapons[weapon.id] || false;
@@ -490,14 +484,10 @@
             });
             localStorage.setItem('longRangeWeapons', JSON.stringify(longRangeWeapons));
         }
-        
+
         function getIsLongRange(weaponId) {
             return longRangeWeapons[weaponId] || false;
         }
-
-        // Update WEAPON_DATA with the actual longRange status from settings
-        // This needs to be called after WEAPON_DATA is loaded and longRangeWeapons is initialized
-        // This logic is now handled implicitly by getIsLongRange during candidate selection
 
         const playerCountButtons = document.querySelectorAll('.player-count-selection button');
         const playerCardsContainer = document.getElementById('playerCardsContainer');
@@ -515,10 +505,6 @@
         let currentPlayerCount = 1;
         let rolling = false;
 
-        function getWeaponIcon(weaponType) {
-            return WEAPON_TYPE_ICONS[weaponType] || WEAPON_TYPE_ICONS['その他'];
-        }
-
         function updatePlayerCards() {
             playerCardsContainer.innerHTML = '';
             players = [];
@@ -529,7 +515,14 @@
                 card.dataset.playerId = `p${i + 1}`;
                 card.innerHTML = `
                     <div class="player-name">P${i + 1}</div>
-                    <div class="weapon-display"><span class="weapon-icon">?</span>----</div>
+                    <div class="weapon-image-container">
+                        <span class="weapon-placeholder">?</span>
+                        <img class="weapon-image" src="" alt="Weapon">
+                    </div>
+                    <div class="weapon-info">
+                        <div class="weapon-name">----</div>
+                        <span class="weapon-type-badge"></span>
+                    </div>
                 `;
                 playerCardsContainer.appendChild(card);
             }
@@ -555,7 +548,7 @@
                 const weaponItem = document.createElement('div');
                 weaponItem.classList.add('weapon-item');
                 weaponItem.innerHTML = `
-                    <span class="weapon-name">${getWeaponIcon(weapon.type)} ${weapon.name} (${weapon.type})</span>
+                    <span class="weapon-name">${weapon.name}</span>
                     <label class="toggle-switch">
                         <input type="checkbox" data-weapon-id="${weapon.id}" ${longRangeWeapons[weapon.id] ? 'checked' : ''}>
                         <span class="toggle-slider"></span>
@@ -569,14 +562,6 @@
                     const weaponId = event.target.dataset.weaponId;
                     longRangeWeapons[weaponId] = event.target.checked;
                     localStorage.setItem('longRangeWeapons', JSON.stringify(longRangeWeapons));
-                    // Update the global WEAPON_DATA to reflect the change immediately
-                    // This is not strictly necessary for the roulette logic itself due to getIsLongRange, but good for data consistency if needed elsewhere.
-                    const weaponInGlobalData = WEAPON_DATA.find(w => w.id === weaponId);
-                    if (weaponInGlobalData) {
-                        // isLongRange property on WEAPON_DATA objects is not directly used in roulette logic,
-                        // instead, longRangeWeapons[weapon.id] is checked. This is for clarity.
-                        // weaponInGlobalData.isLongRange = event.target.checked; 
-                    }
                 });
             });
         }
@@ -593,10 +578,8 @@
 
         spinButton.addEventListener('click', () => {
             if (rolling) return;
-            if (WEAPON_DATA.length === 0) {
-                console.warn('Weapon data not loaded yet.');
-                return;
-            }
+            if (WEAPON_DATA.length === 0) return;
+
             rolling = true;
             spinButton.disabled = true;
 
@@ -608,9 +591,19 @@
 
             const playerCardElements = document.querySelectorAll('.player-card');
             playerCardElements.forEach(card => {
-                card.classList.remove('chosen'); // Remove previous chosen effect
+                card.classList.remove('chosen');
                 card.classList.add('rolling');
-                card.querySelector('.weapon-display').innerHTML = `<span class="weapon-icon">?</span>----`;
+                
+                const placeholder = card.querySelector('.weapon-placeholder');
+                const weaponImg = card.querySelector('.weapon-image');
+                const weaponNameEl = card.querySelector('.weapon-name');
+                const badge = card.querySelector('.weapon-type-badge');
+
+                placeholder.style.display = 'none';
+                weaponImg.style.display = 'block';
+                weaponNameEl.textContent = '----';
+                badge.style.display = 'none';
+
                 card.style.borderColor = 'var(--card-border)';
                 card.style.boxShadow = '0 0 15px rgba(0, 0, 0, 0.5)';
             });
@@ -618,21 +611,24 @@
             // Start spinning animation
             let animationIntervals = [];
             playerCardElements.forEach(card => {
-                const weaponDisplay = card.querySelector('.weapon-display');
+                const weaponNameEl = card.querySelector('.weapon-name');
+                const weaponImg = card.querySelector('.weapon-image');
                 animationIntervals.push(setInterval(() => {
                     const randomWeapon = WEAPON_DATA[Math.floor(Math.random() * WEAPON_DATA.length)];
-                    weaponDisplay.innerHTML = `<span class="weapon-icon">${getWeaponIcon(randomWeapon.type)}</span>${randomWeapon.name}`;
-                }, 50)); // Fast spin
+                    weaponNameEl.textContent = randomWeapon.name;
+                    weaponImg.src = randomWeapon.imageFile;
+                }, 60));
             });
 
-            // Simulate drawing and stopping players with a delay
             let longRangeUsedCount = 0;
-            const chosenWeaponsThisSpin = []; // To track weapons chosen in the current spin for rule 2 (type check)
+            const chosenWeaponsThisSpin = [];
 
             players.forEach((player, index) => {
                 setTimeout(() => {
-                    clearInterval(animationIntervals[index]); // Stop animation for this player
-                    playerCardElements[index].classList.remove('rolling');
+                    clearInterval(animationIntervals[index]);
+                    
+                    const card = document.querySelector(`.player-card[data-player-id="${player.id}"]`);
+                    card.classList.remove('rolling');
 
                     let candidates = [...WEAPON_DATA];
 
@@ -653,66 +649,64 @@
                     
                     // Fallback logic - relax rules if no candidates are found
                     if (candidates.length === 0) {
-                        // Try relaxing rules in reverse order of strictness
-                        candidates = [...WEAPON_DATA]; // Start with all weapons
+                        candidates = [...WEAPON_DATA];
 
-                        // If rule 3 was active and caused empty, relax it
                         if (enabledRules.rule3 && longRangeUsedCount >= 1) {
-                            candidates = candidates.filter(w => !getIsLongRange(w.id)); // Re-apply only if there are enough non-long-range
-                            if (candidates.length === 0) { // If still no non-long-range, allow long-range
+                            candidates = candidates.filter(w => !getIsLongRange(w.id));
+                            if (candidates.length === 0) {
                                 candidates = [...WEAPON_DATA];
                             }
                         }
 
-                        // If rule 2 was active and caused empty, relax it
                         if (enabledRules.rule2) {
                             let tempCandidates = [...WEAPON_DATA];
                             chosenWeaponsThisSpin.forEach(chosen => {
-                                // For fallback, we might still want to avoid exact type matches but allow other types
                                 tempCandidates = tempCandidates.filter(w => w.type !== chosen.type);
                             });
                             if (tempCandidates.length > 0) {
                                 candidates = tempCandidates;
                             } else {
-                                candidates = [...WEAPON_DATA]; // If even relaxing type rule leaves nothing, use all
+                                candidates = [...WEAPON_DATA];
                             }
                         }
                         
-                        // If rule 1 was active and caused empty, relax it
                         if (enabledRules.rule1 && player.lastWeapon) {
                             let tempCandidates = WEAPON_DATA.filter(w => w.id !== player.lastWeapon.id);
                             if (tempCandidates.length > 0) {
                                 candidates = tempCandidates;
                             } else {
-                                candidates = [...WEAPON_DATA]; // If even relaxing prev weapon rule leaves nothing, use all
+                                candidates = [...WEAPON_DATA];
                             }
-                        }
-                        
-                        // Final fallback: if after all relaxations, still no candidates (highly unlikely with >1 player), use all weapons.
-                        if (candidates.length === 0) {
-                            candidates = [...WEAPON_DATA];
                         }
                     }
 
                     const chosen = candidates[Math.floor(Math.random() * candidates.length)];
                     player.result = chosen;
-                    player.lastWeapon = chosen; // Store for next spin's Rule 1
-                    chosenWeaponsThisSpin.push(chosen); // Add to history for current spin's Rule 2
+                    player.lastWeapon = chosen;
+                    chosenWeaponsThisSpin.push(chosen);
 
                     if (getIsLongRange(chosen.id)) {
                         longRangeUsedCount++;
                     }
 
-                    const card = document.querySelector(`.player-card[data-player-id="${player.id}"]`);
-                    card.querySelector('.weapon-display').innerHTML = `<span class="weapon-icon">${getWeaponIcon(chosen.type)}</span>${chosen.name}`;
-                    card.classList.add('chosen'); // Apply sparkle effect
+                    const weaponImg = card.querySelector('.weapon-image');
+                    const weaponNameEl = card.querySelector('.weapon-name');
+                    const badge = card.querySelector('.weapon-type-badge');
+
+                    weaponImg.src = chosen.imageFile;
+                    weaponNameEl.textContent = chosen.name;
+                    
+                    badge.textContent = chosen.type;
+                    badge.style.backgroundColor = getCategoryColor(chosen.type);
+                    badge.style.display = 'inline-block';
+
+                    card.classList.add('chosen');
 
                     if (index === players.length - 1) {
-                        // Last player stopped
                         rolling = false;
                         spinButton.disabled = false;
                     }
-                }, index * 500 + 2000); // 2 seconds initial spin, then 0.5s delay between players
+                }, index * 500 + 2000);
             });
         });
 
@@ -743,21 +737,12 @@
         resetLongRangeBtn.addEventListener('click', () => {
             longRangeWeapons = { ...defaultLongRangeWeapons };
             localStorage.setItem('longRangeWeapons', JSON.stringify(longRangeWeapons));
-            // No need to explicitly update WEAPON_DATA.forEach(weapon => { weapon.isLongRange = getIsLongRange(weapon.id); });
-            // because getIsLongRange dynamically checks `longRangeWeapons`.
             renderLongRangeWeaponList(weaponFilterButtons.querySelector('.active').dataset.type);
         });
 
         // Initial setup
-        loadWeaponData(); // Load data asynchronously
+        initializeDefaultLongRangeWeapons();
+        updatePlayerCards();
     </script>
 </body>
 </html>
-
-
-
-
-
-
-
-

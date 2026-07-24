@@ -172,12 +172,4 @@
   { "id": "gym_wiper_fuu", "name": "ジムワイパー封", "type": "ワイパー", "isLongRange": false },
   { "id": "dental_wiper_mint", "name": "デンタルワイパーミント", "type": "ワイパー", "isLongRange": false },
   { "id": "dental_wiper_sumi", "name": "デンタルワイパースミ", "type": "ワイパー", "isLongRange": false },
-  { "id": "grizzco_charger", "name": "クマサン印のチャージャー", "type": "チャージャー", "isLongRange": true },
-  { "id": "grizzco_blaster", "name": "クマサン印のブラスター", "type": "ブラスター", "isLongRange": false },
-  { "id": "grizzco_slosher", "name": "クマサン印のスロッシャー", "type": "スロッシャー", "isLongRange": false },
-  { "id": "grizzco_splatling", "name": "クマサン印のスピナー", "type": "スピナー", "isLongRange": true },
-  { "id": "grizzco_brella", "name": "クマサン印のシェルター", "type": "シェルター", "isLongRange": false },
-  { "id": "grizzco_dualies", "name": "クマサン印のマニューバー", "type": "マニューバー", "isLongRange": false },
-  { "id": "grizzco_stringer", "name": "クマサン印のストリンガー", "type": "ストリンガー", "isLongRange": true },
-  { "id": "grizzco_splatana", "name": "クマサン印のワイパー", "type": "ワイパー", "isLongRange": false }
-]
+  ]
